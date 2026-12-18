@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { PAYMENT_METHODS, formatDate, formatMoney } from "../utils";
 import Table from "./Table";
 
-const PaymentsTable = ({ payments, emptyText, hideContract, onEdit }) => {
+const PaymentsTable = ({ list, emptyText, hideContract, onEdit }) => {
   const columns = [
     { key: "date", title: "Дата", render: ({ date }) => formatDate(date) },
     {
@@ -20,7 +20,6 @@ const PaymentsTable = ({ payments, emptyText, hideContract, onEdit }) => {
     {
       key: "method",
       title: "Спосіб оплати",
-      value: ({ method }) => PAYMENT_METHODS[method],
       render: ({ method }) => PAYMENT_METHODS[method],
     },
     { key: "note", title: "Примітка" },
@@ -44,7 +43,7 @@ const PaymentsTable = ({ payments, emptyText, hideContract, onEdit }) => {
           ? columns.filter(({ key }) => !["contractNumber", "clientName"].includes(key))
           : columns
       }
-      rows={payments}
+      list={list}
       emptyText={emptyText}
     />
   );

@@ -1,21 +1,38 @@
 const express = require("express");
 const db = require("../db");
+const { readPage } = require("../list");
 const { ApiError, text, required, oneOf } = require("../validate");
 
 const router = express.Router();
 
-// Разом із клієнтом рахуємо кількість договорів і борг за чинними договорами
+const CONTRACTS_COUNT = "(SELECT COUNT(*) FROM contracts k WHERE k.client_id = c.id)";
+
+// Борг рахується лише за чинними та виконаними договорами
+const DEBT = `
+  (SELECT COALESCE(SUM(k.amount - (
+      SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.contract_id = k.id
+    )), 0)
+    FROM contracts k
+    WHERE k.client_id = c.id AND k.status IN ('active', 'completed'))
+`;
+
 const SELECT_CLIENTS = `
-  SELECT c.*,
-    (SELECT COUNT(*) FROM contracts k WHERE k.client_id = c.id) AS contracts_count,
-    (SELECT COALESCE(SUM(k.amount - (
-        SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.contract_id = k.id
-      )), 0)
-      FROM contracts k
-      WHERE k.client_id = c.id AND k.status IN ('active', 'completed')
-    ) AS debt
+  SELECT c.*, ${CONTRACTS_COUNT} AS contracts_count, ${DEBT} AS debt
   FROM clients c
 `;
+
+const SEARCH = `has_text(
+  c.name || ' ' || c.code || ' ' || c.contact || ' ' || c.phone || ' ' || c.email || ' ' || c.address, ?
+)`;
+
+const SORTS = {
+  name: "sort_key(c.name)",
+  type: "c.type",
+  phone: "c.phone",
+  email: "c.email",
+  contractsCount: CONTRACTS_COUNT,
+  debt: DEBT,
+};
 
 const toClient = (row) => ({
   id: row.id,
@@ -62,8 +79,17 @@ const readClient = (body = {}) => {
 };
 
 router.get("/", (req, res) => {
-  const rows = db.prepare(`${SELECT_CLIENTS} ORDER BY c.id DESC`).all();
-  res.json(rows.map(toClient));
+  const search = text(req.query.search).toLowerCase();
+  const { rows, total, page, pages, pageSize } = readPage({
+    from: "clients c",
+    id: "c.id",
+    select: SELECT_CLIENTS,
+    conditions: search ? [[SEARCH, search]] : [],
+    sorts: SORTS,
+    defaultOrder: "c.id DESC",
+    query: req.query,
+  });
+  res.json({ items: rows.map(toClient), total, page, pages, pageSize });
 });
 
 router.get("/:id", (req, res) => {

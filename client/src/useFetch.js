@@ -7,6 +7,7 @@ export const useFetch = (path) => {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
+    if (!path) return undefined;
     let isActual = true;
     request("GET", path)
       .then((result) => {

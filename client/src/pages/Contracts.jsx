@@ -4,25 +4,18 @@ import ContractForm from "../components/ContractForm";
 import ContractsTable from "../components/ContractsTable";
 import Dropdown from "../components/Dropdown";
 import Message from "../components/Message";
-import { useFetch } from "../useFetch";
-import { CONTRACT_STATUSES, matches, toOptions } from "../utils";
+import SearchInput from "../components/SearchInput";
+import { useList } from "../useList";
+import { CONTRACT_STATUSES, toOptions } from "../utils";
 
 const statusOptions = [{ value: "", label: "Усі статуси" }, ...toOptions(CONTRACT_STATUSES)];
 
 const Contracts = () => {
-  const { data: contracts, error } = useFetch("/contracts");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
+  const list = useList("/contracts");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const navigate = useNavigate();
 
-  if (!contracts) return <Message error={error} />;
-
-  const visible = contracts.filter(
-    (contract) =>
-      (!status || contract.status === status) &&
-      matches(query, contract.number, contract.clientName, contract.subject)
-  );
+  if (!list.data) return <Message error={list.error} />;
 
   return (
     <>
@@ -34,20 +27,22 @@ const Contracts = () => {
       </div>
 
       <div className="filters">
-        <input
-          type="search"
+        <SearchInput
           aria-label="Пошук договорів"
+          name="contractSearch"
           placeholder="Пошук за номером, клієнтом, предметом"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={list.params.get("search") || ""}
+          onChange={(search) => list.change({ search })}
         />
-        <Dropdown label="Статус" value={status} options={statusOptions} onChange={setStatus} />
+        <Dropdown
+          label="Статус"
+          value={list.params.get("status") || ""}
+          options={statusOptions}
+          onChange={(status) => list.change({ status })}
+        />
       </div>
 
-      <ContractsTable
-        contracts={visible}
-        emptyText={contracts.length ? "Нічого не знайдено." : "Договорів ще немає. Додайте перший."}
-      />
+      <ContractsTable list={list} emptyText="Договорів ще немає. Додайте перший." />
 
       {isFormOpen && (
         <ContractForm

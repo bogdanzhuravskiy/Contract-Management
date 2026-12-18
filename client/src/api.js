@@ -19,3 +19,9 @@ export const request = async (method, path, body) => {
   }
   return data;
 };
+
+// Пошук варіантів для випадаючого списку
+export const searchOptions = (path, params, toOption) => async (search) => {
+  const { items, total } = await request("GET", `${path}?${new URLSearchParams({ ...params, search })}`);
+  return { options: items.map(toOption), hasMore: total > items.length };
+};

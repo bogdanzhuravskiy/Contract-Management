@@ -7,21 +7,18 @@ import PaymentForm from "../components/PaymentForm";
 import PaymentsTable from "../components/PaymentsTable";
 import Status from "../components/Status";
 import { useFetch } from "../useFetch";
+import { useList } from "../useList";
 import { formatDate, formatMoney, isPayable } from "../utils";
 
 const ContractDetails = () => {
   const { id } = useParams();
   const { data: contract, error, reload } = useFetch(`/contracts/${id}`);
-  const {
-    data: payments,
-    error: paymentsError,
-    reload: reloadPayments,
-  } = useFetch(`/payments?contractId=${id}`);
+  const payments = useList("/payments", { contractId: id });
   const [isContractFormOpen, setIsContractFormOpen] = useState(false);
   const [paymentForm, setPaymentForm] = useState(null);
   const navigate = useNavigate();
 
-  if (!contract || !payments) return <Message error={error || paymentsError} />;
+  if (!contract || !payments.data) return <Message error={error || payments.error} />;
 
   const { amount, paid, balance, status } = contract;
   const canPay = isPayable(status) && balance > 0;
@@ -30,7 +27,7 @@ const ContractDetails = () => {
     setIsContractFormOpen(false);
     setPaymentForm(null);
     reload();
-    reloadPayments();
+    payments.reload();
   };
 
   return (
@@ -100,7 +97,7 @@ const ContractDetails = () => {
         )}
       </div>
       <PaymentsTable
-        payments={payments}
+        list={payments}
         emptyText="Платежів ще немає."
         hideContract
         onEdit={(payment) => setPaymentForm({ payment })}
@@ -117,7 +114,7 @@ const ContractDetails = () => {
       {paymentForm && (
         <PaymentForm
           payment={paymentForm.payment}
-          contractId={contract.id}
+          contract={contract}
           onClose={() => setPaymentForm(null)}
           onSaved={handleSaved}
         />

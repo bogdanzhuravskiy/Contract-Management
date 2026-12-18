@@ -1,15 +1,29 @@
 const express = require("express");
 const db = require("../db");
+const { readPage } = require("../list");
 const { ApiError, text, oneOf, date, money, formatMoney } = require("../validate");
 
 const router = express.Router();
 
-const SELECT_PAYMENTS = `
-  SELECT p.*, k.number AS contract_number, k.client_id, c.name AS client_name
-  FROM payments p
-  JOIN contracts k ON k.id = p.contract_id
-  JOIN clients c ON c.id = k.client_id
+// LEFT JOIN: SQLite пропускає таблиці, які не потрібні для запиту
+const TABLES = `
+  payments p
+  LEFT JOIN contracts k ON k.id = p.contract_id
+  LEFT JOIN clients c ON c.id = k.client_id
 `;
+
+const SELECT_PAYMENTS = `
+  SELECT p.*, k.number AS contract_number, k.client_id, c.name AS client_name FROM ${TABLES}
+`;
+
+const SORTS = {
+  date: "p.date",
+  contractNumber: "sort_key(k.number)",
+  clientName: "sort_key(c.name)",
+  method: "p.method",
+  note: "sort_key(p.note)",
+  amount: "p.amount",
+};
 
 const toPayment = (row) => ({
   id: row.id,
@@ -55,12 +69,28 @@ const readPayment = (body = {}, paymentId = 0) => {
 };
 
 router.get("/", (req, res) => {
+  const search = text(req.query.search).toLowerCase();
   const { contractId } = req.query;
-  const order = "ORDER BY p.date DESC, p.id DESC";
-  const rows = contractId
-    ? db.prepare(`${SELECT_PAYMENTS} WHERE p.contract_id = ? ${order}`).all(contractId)
-    : db.prepare(`${SELECT_PAYMENTS} ${order}`).all();
-  res.json(rows.map(toPayment));
+  const from = text(req.query.from);
+  const to = text(req.query.to);
+
+  const conditions = [];
+  if (contractId) conditions.push(["p.contract_id = ?", Number(contractId)]);
+  if (from) conditions.push(["p.date >= ?", from]);
+  if (to) conditions.push(["p.date <= ?", to]);
+  if (search) conditions.push(["has_text(k.number || ' ' || c.name || ' ' || p.note, ?)", search]);
+
+  const { rows, total, page, pages, pageSize, sums } = readPage({
+    from: TABLES,
+    id: "p.id",
+    select: SELECT_PAYMENTS,
+    conditions,
+    sorts: SORTS,
+    defaultOrder: "p.date DESC, p.id DESC",
+    totals: "COALESCE(SUM(p.amount), 0) AS amount",
+    query: req.query,
+  });
+  res.json({ items: rows.map(toPayment), total, page, pages, pageSize, amount: sums.amount / 100 });
 });
 
 router.post("/", (req, res) => {

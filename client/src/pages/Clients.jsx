@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ClientForm from "../components/ClientForm";
 import Message from "../components/Message";
+import SearchInput from "../components/SearchInput";
 import Table from "../components/Table";
-import { useFetch } from "../useFetch";
-import { CLIENT_TYPES, formatMoney, matches } from "../utils";
+import { useList } from "../useList";
+import { CLIENT_TYPES, formatMoney } from "../utils";
 
 const columns = [
   {
@@ -15,7 +16,6 @@ const columns = [
   {
     key: "type",
     title: "Тип",
-    value: ({ type }) => CLIENT_TYPES[type],
     render: ({ type }) => CLIENT_TYPES[type],
   },
   { key: "phone", title: "Телефон" },
@@ -30,16 +30,11 @@ const columns = [
 ];
 
 const Clients = () => {
-  const { data: clients, error } = useFetch("/clients");
-  const [query, setQuery] = useState("");
+  const list = useList("/clients");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const navigate = useNavigate();
 
-  if (!clients) return <Message error={error} />;
-
-  const visible = clients.filter(({ name, code, contact, phone, email, address }) =>
-    matches(query, name, code, contact, phone, email, address)
-  );
+  if (!list.data) return <Message error={list.error} />;
 
   return (
     <>
@@ -51,19 +46,19 @@ const Clients = () => {
       </div>
 
       <div className="filters">
-        <input
-          type="search"
+        <SearchInput
           aria-label="Пошук клієнтів"
+          name="clientSearch"
           placeholder="Пошук за назвою, кодом, телефоном"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={list.params.get("search") || ""}
+          onChange={(search) => list.change({ search })}
         />
       </div>
 
       <Table
         columns={columns}
-        rows={visible}
-        emptyText={clients.length ? "Нічого не знайдено." : "Клієнтів ще немає. Додайте першого."}
+        list={list}
+        emptyText="Клієнтів ще немає. Додайте першого."
       />
 
       {isFormOpen && (

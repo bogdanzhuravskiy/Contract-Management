@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { request } from "../api";
+import { request, searchOptions } from "../api";
 import { useFetch } from "../useFetch";
 import {
   PAYMENT_METHODS,
   formatMoney,
-  isPayable,
   moneyRules,
   parseMoney,
   toOptions,
@@ -14,14 +13,21 @@ import {
 import DropdownField from "./DropdownField";
 import Field from "./Field";
 import FormActions from "./FormActions";
-import Message from "./Message";
 import Modal from "./Modal";
 
 const toInput = (amount) => String(amount).replace(".", ",");
 
-const PaymentForm = ({ payment, contractId, onClose, onSaved }) => {
+const toContractOption = ({ id, number, clientName }) => ({
+  value: id,
+  label: number,
+  hint: clientName,
+});
+
+// Лише договори, за якими ще можна внести платіж
+const loadContracts = searchOptions("/contracts", { payable: 1 }, toContractOption);
+
+const PaymentForm = ({ payment, contract, onClose, onSaved }) => {
   const [serverError, setServerError] = useState("");
-  const { data: contracts, error: contractsError } = useFetch("/contracts");
   const {
     control,
     register,
@@ -32,17 +38,18 @@ const PaymentForm = ({ payment, contractId, onClose, onSaved }) => {
   } = useForm({
     defaultValues: payment
       ? { ...payment, amount: toInput(payment.amount) }
-      : { contractId: contractId || "", amount: "", date: today(), method: "bank", note: "" },
+      : { contractId: contract?.id || "", amount: "", date: today(), method: "bank", note: "" },
   });
 
-  // Лише договори, за якими ще можна внести платіж
-  const available = (contracts || []).filter(
-    ({ id, status, balance }) => id === payment?.contractId || (isPayable(status) && balance > 0)
-  );
+  const initialContract = payment
+    ? { value: payment.contractId, label: payment.contractNumber, hint: payment.clientName }
+    : contract && toContractOption(contract);
+
+  const selectedId = watch("contractId");
+  const { data } = useFetch(selectedId ? `/contracts/${selectedId}` : null);
+  const selected = data?.id === selectedId ? data : null;
 
   // Під час редагування сума самого платежу повертається до залишку
-  const selectedId = watch("contractId");
-  const selected = available.find(({ id }) => id === selectedId);
   const ownAmount = selectedId === payment?.contractId ? payment.amount : 0;
   const balance = selected ? Math.round((selected.balance + ownAmount) * 100) / 100 : 0;
 
@@ -71,70 +78,62 @@ const PaymentForm = ({ payment, contractId, onClose, onSaved }) => {
 
   return (
     <Modal title={payment ? "Редагування платежу" : "Новий платіж"} onClose={onClose}>
-      {!contracts ? (
-        <Message error={contractsError} />
-      ) : (
-        <form className="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-          {serverError && (
-            <p className="alert" role="alert">
-              {serverError}
-            </p>
-          )}
+      <form className="form" name="paymentForm" onSubmit={handleSubmit(onSubmit)} noValidate>
+        {serverError && (
+          <p className="alert" role="alert">
+            {serverError}
+          </p>
+        )}
 
-          <DropdownField
-            name="contractId"
-            control={control}
-            rules={{ required: "Оберіть договір" }}
-            label="Договір *"
-            placeholder="Оберіть договір"
-            options={available.map(({ id, number, clientName }) => ({
-              value: id,
-              label: number,
-              hint: clientName,
-            }))}
-            isSearchable
-            isWide
-          />
+        <DropdownField
+          name="contractId"
+          control={control}
+          rules={{ required: "Оберіть договір" }}
+          label="Договір *"
+          placeholder="Оберіть договір"
+          loadOptions={loadContracts}
+          initialOption={initialContract}
+          isWide
+        />
 
-          {selected && (
-            <p className="form__hint">
-              Залишок до сплати: <b>{formatMoney(balance)}</b>
-              <button
-                type="button"
-                className="btn btn--text"
-                onClick={() => setValue("amount", toInput(balance), { shouldValidate: true })}
-              >
-                Внести всю суму
-              </button>
-            </p>
-          )}
+        {selected && (
+          <p className="form__hint">
+            Залишок до сплати: <b>{formatMoney(balance)}</b>
+            <button
+              type="button"
+              className="btn btn--text"
+              onClick={() => setValue("amount", toInput(balance), { shouldValidate: true })}
+            >
+              Внести всю суму
+            </button>
+          </p>
+        )}
 
-          <Field label="Сума, грн *" error={errors.amount}>
-            <input inputMode="decimal" {...register("amount", moneyRules)} />
-          </Field>
+        <Field label="Сума, грн *" error={errors.amount}>
+          <input inputMode="decimal" {...register("amount", moneyRules)} />
+        </Field>
 
-          <Field label="Дата *" error={errors.date}>
-            <input type="date" {...register("date", { required: "Вкажіть дату" })} />
-          </Field>
+        <Field label="Дата *" error={errors.date}>
+          <input type="date" {...register("date", { required: "Вкажіть дату" })} />
+        </Field>
 
-          <DropdownField
-            name="method"
-            control={control}
-            label="Спосіб оплати"
-            options={toOptions(PAYMENT_METHODS)}
-          />
+        <DropdownField
+          name="method"
+          control={control}
+          label="Спосіб оплати"
+          options={toOptions(PAYMENT_METHODS)}
+        />
 
-          <Field label="Примітка" isWide>
-            <input {...register("note")} />
-          </Field>
+        <Field label="Примітка" isWide>
+          <input {...register("note")} />
+        </Field>
 
-          <FormActions
-            isSubmitting={isSubmitting}
-            onCancel={onClose}
-            onDelete={payment && handleDelete}
-          />
-        </form>
-      )}
+        <FormActions
+          isSubmitting={isSubmitting}
+          onCancel={onClose}
+          onDelete={payment && handleDelete}
+        />
+      </form>
     </Modal>
   );
 };

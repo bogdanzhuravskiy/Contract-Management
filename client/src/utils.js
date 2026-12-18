@@ -25,6 +25,8 @@ const moneyFormat = new Intl.NumberFormat("uk-UA", {
 
 export const formatMoney = (value) => `${moneyFormat.format(value)} ₴`;
 
+export const formatNumber = (value) => new Intl.NumberFormat("uk-UA").format(value);
+
 export const formatDate = (value) => value.split("-").reverse().join(".");
 
 export const today = () => {
@@ -48,9 +50,3 @@ export const moneyRules = {
 // Варіанти -> список
 export const toOptions = (labels) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
-
-// Пошук
-export const matches = (query, ...fields) => {
-  const text = query.trim().toLowerCase();
-  return fields.some((field) => String(field).toLowerCase().includes(text));
-};

@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { request } from "../api";
-import { useFetch } from "../useFetch";
+import { request, searchOptions } from "../api";
 import { CONTRACT_STATUSES, moneyRules, parseMoney, toOptions, today } from "../utils";
 import DropdownField from "./DropdownField";
 import Field from "./Field";
 import FormActions from "./FormActions";
-import Message from "./Message";
 import Modal from "./Modal";
 
-const ContractForm = ({ contract, clientId, onClose, onSaved, onDeleted }) => {
+const toClientOption = ({ id, name, code }) => ({ value: id, label: name, hint: code });
+const loadClients = searchOptions("/clients", {}, toClientOption);
+
+const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
   const [serverError, setServerError] = useState("");
-  const { data: clients, error: clientsError } = useFetch("/clients");
   const {
     control,
     register,
@@ -22,7 +22,7 @@ const ContractForm = ({ contract, clientId, onClose, onSaved, onDeleted }) => {
     defaultValues: contract
       ? { ...contract, amount: String(contract.amount).replace(".", ",") }
       : {
-          clientId: clientId || "",
+          clientId: client?.id || "",
           number: "",
           subject: "",
           amount: "",
@@ -32,6 +32,10 @@ const ContractForm = ({ contract, clientId, onClose, onSaved, onDeleted }) => {
           note: "",
         },
   });
+
+  const initialClient = contract
+    ? { value: contract.clientId, label: contract.clientName }
+    : client && toClientOption(client);
 
   const onSubmit = async (data) => {
     const body = { ...data, amount: parseMoney(data.amount) };
@@ -56,76 +60,72 @@ const ContractForm = ({ contract, clientId, onClose, onSaved, onDeleted }) => {
 
   return (
     <Modal title={contract ? "Редагування договору" : "Новий договір"} onClose={onClose}>
-      {!clients ? (
-        <Message error={clientsError} />
-      ) : (
-        <form className="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-          {serverError && (
-            <p className="alert" role="alert">
-              {serverError}
-            </p>
-          )}
+      <form className="form" name="contractForm" onSubmit={handleSubmit(onSubmit)} noValidate>
+        {serverError && (
+          <p className="alert" role="alert">
+            {serverError}
+          </p>
+        )}
 
-          <DropdownField
-            name="clientId"
-            control={control}
-            rules={{ required: "Оберіть клієнта" }}
-            label="Клієнт *"
-            placeholder="Оберіть клієнта"
-            options={clients.map(({ id, name, code }) => ({ value: id, label: name, hint: code }))}
-            isSearchable
-            isWide
+        <DropdownField
+          name="clientId"
+          control={control}
+          rules={{ required: "Оберіть клієнта" }}
+          label="Клієнт *"
+          placeholder="Оберіть клієнта"
+          loadOptions={loadClients}
+          initialOption={initialClient}
+          isWide
+        />
+
+        <Field label="Предмет договору *" error={errors.subject} isWide>
+          <input
+            {...register("subject", {
+              validate: (value) => value.trim() !== "" || "Поле обов'язкове для заповнення",
+            })}
           />
+        </Field>
 
-          <Field label="Предмет договору *" error={errors.subject} isWide>
-            <input
-              {...register("subject", {
-                validate: (value) => value.trim() !== "" || "Поле обов'язкове для заповнення",
-              })}
-            />
-          </Field>
+        <Field label="Номер">
+          <input placeholder="Присвоїти автоматично" {...register("number")} />
+        </Field>
 
-          <Field label="Номер">
-            <input placeholder="Присвоїти автоматично" {...register("number")} />
-          </Field>
+        <Field label="Сума, грн *" error={errors.amount}>
+          <input inputMode="decimal" {...register("amount", moneyRules)} />
+        </Field>
 
-          <Field label="Сума, грн *" error={errors.amount}>
-            <input inputMode="decimal" {...register("amount", moneyRules)} />
-          </Field>
+        <Field label="Дата початку *" error={errors.startDate}>
+          <input type="date" {...register("startDate", { required: "Вкажіть дату" })} />
+        </Field>
 
-          <Field label="Дата початку *" error={errors.startDate}>
-            <input type="date" {...register("startDate", { required: "Вкажіть дату" })} />
-          </Field>
-
-          <Field label="Дата завершення *" error={errors.endDate}>
-            <input
-              type="date"
-              {...register("endDate", {
-                required: "Вкажіть дату",
-                validate: (value) =>
-                  value >= getValues("startDate") || "Не може бути раніше дати початку",
-              })}
-            />
-          </Field>
-
-          <DropdownField
-            name="status"
-            control={control}
-            label="Статус"
-            options={toOptions(CONTRACT_STATUSES)}
+        <Field label="Дата завершення *" error={errors.endDate}>
+          <input
+            type="date"
+            {...register("endDate", {
+              required: "Вкажіть дату",
+              validate: (value) =>
+                value >= getValues("startDate") || "Не може бути раніше дати початку",
+            })}
           />
+        </Field>
 
-          <Field label="Примітка" isWide>
-            <textarea rows="2" {...register("note")} />
-          </Field>
+        <DropdownField
+          name="status"
+          control={control}
+          label="Статус"
+          options={toOptions(CONTRACT_STATUSES)}
+        />
 
-          <FormActions
-            isSubmitting={isSubmitting}
-            onCancel={onClose}
-            onDelete={contract && handleDelete}
-          />
-        </form>
-      )}
+        <Field label="Примітка" isWide>
+          <textarea rows="2" {...register("note")} />
+        </Field>
+
+        <FormActions
+          isSubmitting={isSubmitting}
+          onCancel={onClose}
+          onDelete={contract && handleDelete}
+        />
+      </form>
     </Modal>
   );
 };

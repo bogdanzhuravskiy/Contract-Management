@@ -6,16 +6,17 @@ import ContractForm from "../components/ContractForm";
 import ContractsTable from "../components/ContractsTable";
 import Message from "../components/Message";
 import { useFetch } from "../useFetch";
+import { useList } from "../useList";
 import { CLIENT_TYPES, formatMoney } from "../utils";
 
 const ClientDetails = () => {
   const { id } = useParams();
   const { data: client, error, reload } = useFetch(`/clients/${id}`);
-  const { data: contracts, error: contractsError } = useFetch(`/contracts?clientId=${id}`);
+  const contracts = useList("/contracts", { clientId: id });
   const [openForm, setOpenForm] = useState(null);
   const navigate = useNavigate();
 
-  if (!client || !contracts) return <Message error={error || contractsError} />;
+  if (!client || !contracts.data) return <Message error={error || contracts.error} />;
 
   const details = [
     [client.type === "company" ? "Код ЄДРПОУ" : "РНОКПП", client.code],
@@ -65,7 +66,7 @@ const ClientDetails = () => {
           Додати договір
         </button>
       </div>
-      <ContractsTable contracts={contracts} emptyText="Договорів ще немає." hideClient />
+      <ContractsTable list={contracts} emptyText="Договорів ще немає." hideClient />
 
       {openForm === "client" && (
         <ClientForm
@@ -77,7 +78,7 @@ const ClientDetails = () => {
       )}
       {openForm === "contract" && (
         <ContractForm
-          clientId={client.id}
+          client={client}
           onClose={() => setOpenForm(null)}
           onSaved={(contract) => navigate(`/contracts/${contract.id}`)}
         />

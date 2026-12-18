@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CONTRACT_STATUSES, formatDate, formatMoney, isPayable } from "../utils";
+import { formatDate, formatMoney, isPayable } from "../utils";
 import Status from "./Status";
 import Table from "./Table";
 
@@ -21,7 +21,6 @@ const columns = [
     key: "balance",
     title: "Залишок",
     isNumber: true,
-    value: ({ status, balance }) => (isPayable(status) ? balance : 0),
     render: ({ status, balance }) => {
       if (!isPayable(status)) return <span className="muted">–</span>;
       return balance === 0 ? <span className="muted">Сплачено</span> : formatMoney(balance);
@@ -30,16 +29,15 @@ const columns = [
   {
     key: "status",
     title: "Статус",
-    value: ({ status }) => CONTRACT_STATUSES[status],
     render: ({ status }) => <Status value={status} />,
   },
 ];
 
-const ContractsTable = ({ contracts, emptyText, hideClient }) => {
+const ContractsTable = ({ list, emptyText, hideClient }) => {
   return (
     <Table
       columns={hideClient ? columns.filter(({ key }) => key !== "clientName") : columns}
-      rows={contracts}
+      list={list}
       emptyText={emptyText}
     />
   );

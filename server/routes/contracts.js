@@ -1,17 +1,28 @@
 const express = require("express");
 const db = require("../db");
+const { readPage } = require("../list");
 const { ApiError, text, required, oneOf, date, money, formatMoney } = require("../validate");
 
 const router = express.Router();
 
 const STATUSES = ["draft", "active", "completed", "cancelled"];
 
-const SELECT_CONTRACTS = `
-  SELECT k.*, c.name AS client_name,
-    (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.contract_id = k.id) AS paid
-  FROM contracts k
-  JOIN clients c ON c.id = k.client_id
-`;
+// LEFT JOIN: SQLite пропускає таблиці, які не потрібні для запиту
+const TABLES = "contracts k LEFT JOIN clients c ON c.id = k.client_id";
+const PAID = "(SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.contract_id = k.id)";
+const IS_PAYABLE = "k.status IN ('active', 'completed')";
+
+const SELECT_CONTRACTS = `SELECT k.*, c.name AS client_name, ${PAID} AS paid FROM ${TABLES}`;
+
+const SORTS = {
+  number: "sort_key(k.number)",
+  clientName: "sort_key(c.name)",
+  subject: "sort_key(k.subject)",
+  endDate: "k.end_date",
+  amount: "k.amount",
+  balance: `CASE WHEN ${IS_PAYABLE} THEN k.amount - ${PAID} ELSE 0 END`,
+  status: "k.status",
+};
 
 const toContract = (row) => ({
   id: row.id,
@@ -37,12 +48,10 @@ const findRow = (id) => {
 // Наступний вільний номер у межах року: Д-2026/001, Д-2026/002...
 const nextNumber = (year) => {
   const prefix = `Д-${year}/`;
-  const numbers = db
-    .prepare("SELECT number FROM contracts WHERE number LIKE ?")
-    .all(`${prefix}%`)
-    .map((row) => Number(row.number.slice(prefix.length)))
-    .filter(Number.isInteger);
-  return prefix + String(Math.max(0, ...numbers) + 1).padStart(3, "0");
+  const { last } = db
+    .prepare("SELECT MAX(CAST(SUBSTR(number, ?) AS INTEGER)) AS last FROM contracts WHERE number LIKE ?")
+    .get(prefix.length + 1, `${prefix}%`);
+  return prefix + String((last || 0) + 1).padStart(3, "0");
 };
 
 const readContract = (body = {}, current = null) => {
@@ -75,11 +84,28 @@ const readContract = (body = {}, current = null) => {
 };
 
 router.get("/", (req, res) => {
-  const { clientId } = req.query;
-  const rows = clientId
-    ? db.prepare(`${SELECT_CONTRACTS} WHERE k.client_id = ? ORDER BY k.id DESC`).all(clientId)
-    : db.prepare(`${SELECT_CONTRACTS} ORDER BY k.id DESC`).all();
-  res.json(rows.map(toContract));
+  const search = text(req.query.search).toLowerCase();
+  const { clientId, status, payable } = req.query;
+
+  const conditions = [];
+  if (clientId) conditions.push(["k.client_id = ?", Number(clientId)]);
+  if (STATUSES.includes(status)) conditions.push(["k.status = ?", status]);
+  if (search) {
+    conditions.push(["has_text(k.number || ' ' || c.name || ' ' || k.subject, ?)", search]);
+  }
+  // Договори, за якими ще можна внести платіж
+  if (payable) conditions.push([`${IS_PAYABLE} AND k.amount - ${PAID} > ?`, 0]);
+
+  const { rows, total, page, pages, pageSize } = readPage({
+    from: TABLES,
+    id: "k.id",
+    select: SELECT_CONTRACTS,
+    conditions,
+    sorts: SORTS,
+    defaultOrder: "k.id DESC",
+    query: req.query,
+  });
+  res.json({ items: rows.map(toContract), total, page, pages, pageSize });
 });
 
 router.get("/:id", (req, res) => {

@@ -1,20 +1,31 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { matches } from "../utils";
 import Icon from "./Icon";
 
-// options: value, label, hint (додатковий текст, за яким теж працює пошук)
-const Dropdown = ({ ref, label, value, options, onChange, placeholder, isSearchable }) => {
+const DELAY = 250;
+
+// options - готовий список, loadOptions - пошук на сервері
+const Dropdown = ({
+  ref,
+  label,
+  value,
+  options,
+  loadOptions,
+  initialOption,
+  onChange,
+  placeholder,
+}) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [found, setFound] = useState(null);
+  const [chosen, setChosen] = useState(initialOption);
   const [activeIndex, setActiveIndex] = useState(0);
   const wrapperRef = useRef(null);
   const menuRef = useRef(null);
   const listRef = useRef(null);
   const listId = useId();
 
-  const selected = options.find((option) => option.value === value);
-  const visible = options.filter((option) => matches(query, option.label, option.hint || ""));
-
+  const visible = (loadOptions ? found?.options : options) || [];
+  const selected = [...visible, chosen].find((option) => option?.value === value);
   const activeId = visible[activeIndex] && `${listId}-${activeIndex}`;
 
   useEffect(() => {
@@ -27,9 +38,34 @@ const Dropdown = ({ ref, label, value, options, onChange, placeholder, isSearcha
     }
   }, [isOpen, activeIndex]);
 
+  // Пошук на сервері після паузи у наборі
+  useEffect(() => {
+    if (!isOpen || !loadOptions) return undefined;
+    let isActual = true;
+    const show = (result) => {
+      if (!isActual) return;
+      setFound({ ...result, query });
+      setActiveIndex(0);
+    };
+    const timer = setTimeout(
+      () => {
+        loadOptions(query)
+          .then(show)
+          .catch((error) => show({ options: [], error: error.message }));
+      },
+      query ? DELAY : 0
+    );
+    return () => {
+      isActual = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, query, loadOptions]);
+
   const open = () => {
     setQuery("");
-    setActiveIndex(Math.max(0, options.indexOf(selected)));
+    setFound(null);
+    setChosen(selected);
+    setActiveIndex(Math.max(0, visible.indexOf(selected)));
     setIsOpen(true);
   };
 
@@ -39,6 +75,7 @@ const Dropdown = ({ ref, label, value, options, onChange, placeholder, isSearcha
   };
 
   const choose = (option) => {
+    setChosen(option);
     onChange(option.value);
     close();
   };
@@ -59,7 +96,9 @@ const Dropdown = ({ ref, label, value, options, onChange, placeholder, isSearcha
       setActiveIndex(Math.max(activeIndex - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (visible[activeIndex]) choose(visible[activeIndex]);
+      // Поки триває пошук, на екрані ще старі варіанти
+      const isSearching = loadOptions && found?.query !== query;
+      if (visible[activeIndex] && !isSearching) choose(visible[activeIndex]);
     } else if (e.key === "Escape") {
       // Закривається лише список, а не вся форма
       e.preventDefault();
@@ -71,6 +110,15 @@ const Dropdown = ({ ref, label, value, options, onChange, placeholder, isSearcha
   const handleBlur = (e) => {
     if (!wrapperRef.current.contains(e.relatedTarget)) setIsOpen(false);
   };
+
+  const getMessage = () => {
+    if (loadOptions && !found) return "Завантаження...";
+    if (found?.error) return found.error;
+    if (visible.length === 0) return "Нічого не знайдено";
+    if (found?.hasMore) return `Показано перші ${visible.length}, уточніть пошук`;
+    return "";
+  };
+  const message = getMessage();
 
   return (
     <div className="dropdown" ref={wrapperRef} onBlur={handleBlur}>
@@ -93,7 +141,7 @@ const Dropdown = ({ ref, label, value, options, onChange, placeholder, isSearcha
 
       {isOpen && (
         <div className="dropdown__menu" ref={menuRef} onKeyDown={handleMenuKeyDown}>
-          {isSearchable && (
+          {loadOptions && (
             <input
               role="combobox"
               aria-label={label}
@@ -102,10 +150,7 @@ const Dropdown = ({ ref, label, value, options, onChange, placeholder, isSearcha
               aria-activedescendant={activeId}
               placeholder="Пошук"
               value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setActiveIndex(0);
-              }}
+              onChange={(e) => setQuery(e.target.value)}
             />
           )}
           <ul
@@ -136,7 +181,7 @@ const Dropdown = ({ ref, label, value, options, onChange, placeholder, isSearcha
               </li>
             ))}
           </ul>
-          {visible.length === 0 && <p className="dropdown__empty">Нічого не знайдено</p>}
+          {message && <p className="dropdown__message">{message}</p>}
         </div>
       )}
     </div>

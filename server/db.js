@@ -41,7 +41,8 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_contracts_client ON contracts(client_id);
-  CREATE INDEX IF NOT EXISTS idx_payments_contract ON payments(contract_id);
+  CREATE INDEX IF NOT EXISTS idx_payments_contract_amount ON payments(contract_id, amount);
+  CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(date);
 `);
 
 module.exports = db;

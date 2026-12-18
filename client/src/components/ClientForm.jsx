@@ -52,7 +52,7 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
 
   return (
     <Modal title={client ? "Редагування клієнта" : "Новий клієнт"} onClose={onClose}>
-      <form className="form" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form className="form" name="clientForm" onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && (
           <p className="alert" role="alert">
             {serverError}

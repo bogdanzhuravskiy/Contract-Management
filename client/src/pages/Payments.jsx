@@ -2,29 +2,19 @@ import { useState } from "react";
 import Message from "../components/Message";
 import PaymentForm from "../components/PaymentForm";
 import PaymentsTable from "../components/PaymentsTable";
-import { useFetch } from "../useFetch";
-import { formatMoney, matches } from "../utils";
+import SearchInput from "../components/SearchInput";
+import { useList } from "../useList";
+import { formatMoney } from "../utils";
 
 const Payments = () => {
-  const { data: payments, error, reload } = useFetch("/payments");
-  const [query, setQuery] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const list = useList("/payments");
   const [form, setForm] = useState(null);
 
-  if (!payments) return <Message error={error} />;
-
-  const visible = payments.filter(
-    ({ date, contractNumber, clientName, note }) =>
-      (!from || date >= from) &&
-      (!to || date <= to) &&
-      matches(query, contractNumber, clientName, note)
-  );
-  const total = visible.reduce((sum, { amount }) => sum + amount, 0);
+  if (!list.data) return <Message error={list.error} />;
 
   const handleSaved = () => {
     setForm(null);
-    reload();
+    list.reload();
   };
 
   return (
@@ -37,31 +27,41 @@ const Payments = () => {
       </div>
 
       <div className="filters">
-        <input
-          type="search"
+        <SearchInput
           aria-label="Пошук платежів"
+          name="paymentSarch"
           placeholder="Пошук за договором, клієнтом"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={list.params.get("search") || ""}
+          onChange={(search) => list.change({ search })}
         />
         <label>
           з
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input
+            type="date"
+            name="startDate"
+            value={list.params.get("from") || ""}
+            onChange={(e) => list.change({ from: e.target.value })}
+          />
         </label>
         <label>
           до
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <input
+            type="date"
+            name="endDate"
+            value={list.params.get("to") || ""}
+            onChange={(e) => list.change({ to: e.target.value })}
+          />
         </label>
       </div>
 
       <PaymentsTable
-        payments={visible}
-        emptyText={payments.length ? "Нічого не знайдено." : "Платежів ще немає."}
+        list={list}
+        emptyText="Платежів ще немає."
         onEdit={(payment) => setForm({ payment })}
       />
-      {visible.length > 0 && (
+      {list.data.total > 0 && (
         <p className="total">
-          Разом: <b>{formatMoney(total)}</b>
+          Разом: <b>{formatMoney(list.data.amount)}</b>
         </p>
       )}
 

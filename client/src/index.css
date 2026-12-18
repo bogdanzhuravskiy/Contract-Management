@@ -23,6 +23,32 @@ body {
   line-height: 1.5;
 }
 
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background: #c3ccd8 padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #94a1b2;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--accent);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c3ccd8 transparent;
+  }
+}
+
 h1,
 h2,
 p,
@@ -192,7 +218,7 @@ a:hover {
   cursor: pointer;
 }
 
-.btn:hover {
+.btn:not(:disabled):hover {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -202,13 +228,22 @@ a:hover {
   cursor: default;
 }
 
+.btn--icon {
+  padding: 7px;
+}
+
+.btn--icon:disabled {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
 .btn--primary {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
 }
 
-.btn--primary:hover {
+.btn--primary:not(:disabled):hover {
   background: var(--accent-dark);
   color: #fff;
 }
@@ -275,7 +310,7 @@ a:hover {
   cursor: pointer;
 }
 
-.table th button:hover {
+.table th button:not(:disabled):hover {
   color: var(--accent);
 }
 
@@ -287,7 +322,7 @@ a:hover {
   vertical-align: -1px;
 }
 
-.table tbody tr:hover {
+.table tbody tr:not(:disabled):hover {
   background: #f8fafd;
 }
 
@@ -295,6 +330,21 @@ a:hover {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  color: var(--muted);
+}
+
+.pagination__buttons {
+  display: flex;
+  gap: 4px;
 }
 
 /* Статус договору */
@@ -505,18 +555,25 @@ textarea:focus,
   color: var(--accent);
 }
 
-.dropdown__empty {
+.dropdown__message {
   padding: 8px;
   color: var(--muted);
 }
 
 .modal {
   width: min(580px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  padding: 24px;
+  max-height: none;
+  padding: 0;
   border: none;
   border-radius: 10px;
   color: var(--text);
+  overflow: hidden;
+}
+
+.modal__body {
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  overflow-y: auto;
 }
 
 .modal::backdrop {
