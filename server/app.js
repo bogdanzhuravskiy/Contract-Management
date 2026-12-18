@@ -1,0 +1,29 @@
+const express = require("express");
+const path = require("path");
+
+const app = express();
+const clientBuild = path.join(__dirname, "..", "client", "dist");
+
+app.use(express.json());
+
+app.use("/api/clients", require("./routes/clients"));
+app.use("/api/contracts", require("./routes/contracts"));
+app.use("/api/payments", require("./routes/payments"));
+app.use("/api", (req, res) => {
+  res.status(404).json({ message: "Адресу не знайдено" });
+});
+
+app.use(express.static(clientBuild));
+app.get("/{*page}", (req, res) => {
+  res.sendFile("index.html", { root: clientBuild });
+});
+
+app.use((error, req, res, next) => {
+  const status = error.status || 500;
+  if (status >= 500) console.error(error);
+  res.status(status).json({
+    message: status >= 500 ? "Помилка сервера" : error.message,
+  });
+});
+
+module.exports = app;

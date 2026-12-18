@@ -1,0 +1,21 @@
+// Надсилає запит до сервера і повертає дані або помилку з текстом від сервера
+export const request = async (method, path, body) => {
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Сервер недоступний");
+  }
+
+  if (response.status === 204) return null;
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data === null) {
+    throw new Error(data?.message || "Сервер недоступний");
+  }
+  return data;
+};
