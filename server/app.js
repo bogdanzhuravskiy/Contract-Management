@@ -1,12 +1,15 @@
 const express = require("express");
 const path = require("path");
 const { requireUser, requireAdmin } = require("./auth");
+const setHeaders = require("./headers");
 
 const app = express();
 const clientBuild = path.join(__dirname, "..", "client", "dist");
 
 // Справжню адресу клієнта передає лише проксі на цьому ж комп'ютері
 app.set("trust proxy", "loopback");
+app.disable("x-powered-by");
+app.use(setHeaders);
 app.use(express.json());
 
 app.use("/api/auth", require("./routes/auth"));

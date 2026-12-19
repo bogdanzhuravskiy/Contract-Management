@@ -39,11 +39,17 @@ export const today = () => {
 // Суму можна вводити з пробілами та комою
 export const parseMoney = (value) => Number(String(value).replace(/\s/g, "").replace(",", "."));
 
+export const TEXT_LENGTH = 200;
+export const NOTE_LENGTH = 1000;
+export const NUMBER_LENGTH = 30;
+const MAX_AMOUNT = 1_000_000_000;
+
 export const moneyRules = {
   required: "Вкажіть суму",
   validate: (value) => {
     const isMoney = /^\d+([.,]\d{1,2})?$/.test(String(value).replace(/\s/g, ""));
-    return (isMoney && parseMoney(value) > 0) || "Введіть суму, наприклад 12500,50";
+    if (!isMoney || parseMoney(value) <= 0) return "Введіть суму, наприклад 12500,50";
+    return parseMoney(value) <= MAX_AMOUNT || `Не більше ${formatMoney(MAX_AMOUNT)}`;
   },
 };
 

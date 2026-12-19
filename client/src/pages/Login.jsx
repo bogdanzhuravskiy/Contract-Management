@@ -4,7 +4,7 @@ import { useLoaderData, useNavigate } from "react-router-dom";
 import { request } from "../api";
 import Field from "../components/Field";
 import { useTitle } from "../useTitle";
-import { passwordRules, requiredRules } from "../utils";
+import { TEXT_LENGTH, passwordRules, requiredRules } from "../utils";
 
 const Login = () => {
   const { isFirstRun, isReplaced } = useLoaderData();
@@ -45,6 +45,7 @@ const Login = () => {
             <input
               autoComplete="name"
               placeholder="Прізвище та ім'я"
+              maxLength={TEXT_LENGTH}
               {...register("name", requiredRules)}
             />
           </Field>

@@ -6,9 +6,23 @@ const { addRecord, getChanges } = require("../history");
 const { getRange, readPage, readAll } = require("../list");
 const { getSchedule, saveSchedule, rescaleSchedule } = require("../schedule");
 const transaction = require("../transaction");
-const { ApiError, text, required, oneOf, date, money, formatMoney } = require("../validate");
+const {
+  NOTE_LENGTH,
+  ApiError,
+  text,
+  optional,
+  required,
+  oneOf,
+  date,
+  money,
+  formatMoney,
+} = require("../validate");
 
 const router = express.Router();
+
+const NUMBER_LENGTH = 30;
+// Більші номери, введені вручну, не впливають на автоматичну нумерацію
+const MAX_AUTO_NUMBER = 999999;
 
 const STATUSES = {
   draft: "Чернетка",
@@ -62,8 +76,12 @@ const findRow = (id) => {
 const nextNumber = (year) => {
   const prefix = `Д-${year}/`;
   const { last } = db
-    .prepare("SELECT MAX(CAST(SUBSTR(number, ?) AS INTEGER)) AS last FROM contracts WHERE number LIKE ?")
-    .get(prefix.length + 1, `${prefix}%`);
+    .prepare(
+      `SELECT MAX(value) AS last
+       FROM (SELECT CAST(SUBSTR(number, ?) AS INTEGER) AS value FROM contracts WHERE number LIKE ?)
+       WHERE value < ?`
+    )
+    .get(prefix.length + 1, `${prefix}%`, MAX_AUTO_NUMBER);
   return prefix + String((last || 0) + 1).padStart(3, "0");
 };
 
@@ -87,13 +105,17 @@ const readContract = (body = {}, current = null) => {
     throw new ApiError(409, "Договір із платежами не можна повернути у чернетки");
   }
 
-  const number = text(body.number) || current?.number || nextNumber(startDate.slice(0, 4));
+  const note = optional(body.note, "Примітка", NOTE_LENGTH);
+  const number =
+    optional(body.number, "Номер", NUMBER_LENGTH) ||
+    current?.number ||
+    nextNumber(startDate.slice(0, 4));
   const same = db.prepare("SELECT id FROM contracts WHERE number = ?").get(number);
   if (same && same.id !== current?.id) {
     throw new ApiError(409, `Договір з номером ${number} вже існує`);
   }
 
-  return [number, client.id, subject, amount, startDate, endDate, status, text(body.note)];
+  return [number, client.id, subject, amount, startDate, endDate, status, note];
 };
 
 // Третє значення позначає поля, які рахуються автоматично

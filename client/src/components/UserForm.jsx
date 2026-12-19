@@ -2,7 +2,14 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { request } from "../api";
 import { useUser } from "../useUser";
-import { MANAGED_ROLES, USER_ROLES, passwordRules, requiredRules, toOptions } from "../utils";
+import {
+  MANAGED_ROLES,
+  TEXT_LENGTH,
+  USER_ROLES,
+  passwordRules,
+  requiredRules,
+  toOptions,
+} from "../utils";
 import DropdownField from "./DropdownField";
 import Field from "./Field";
 import FormActions from "./FormActions";
@@ -54,6 +61,7 @@ const UserForm = ({ user, onClose, onSaved }) => {
           <input
             autoComplete="off"
             placeholder="Прізвище та ім'я"
+            maxLength={TEXT_LENGTH}
             {...register("name", requiredRules)}
           />
         </Field>

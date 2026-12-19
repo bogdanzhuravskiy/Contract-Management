@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { request } from "../api";
 import { useIsAdmin } from "../useUser";
-import { CLIENT_TYPES, toOptions } from "../utils";
+import { CLIENT_TYPES, NOTE_LENGTH, TEXT_LENGTH, toOptions } from "../utils";
 import DropdownField from "./DropdownField";
 import Field from "./Field";
 import FormActions from "./FormActions";
@@ -85,6 +85,7 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
         <Field label={isCompany ? "Назва *" : "ПІБ *"} error={errors.name} isWide>
           <input
             placeholder={isCompany ? "ТОВ «Назва»" : "Прізвище, ім'я, по батькові"}
+            maxLength={TEXT_LENGTH}
             {...register("name", {
               validate: (value) => value.trim() !== "" || "Поле обов'язкове для заповнення",
             })}
@@ -107,6 +108,7 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
           <input
             type="email"
             placeholder="name@example.com"
+            maxLength={TEXT_LENGTH}
             {...register("email", {
               pattern: {
                 value: /^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/,
@@ -118,16 +120,29 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
 
         {isCompany && (
           <Field label="Контактна особа" isWide>
-            <input placeholder="Прізвище та ім'я" {...register("contact")} />
+            <input
+              maxLength={TEXT_LENGTH}
+              placeholder="Прізвище та ім'я"
+              {...register("contact")}
+            />
           </Field>
         )}
 
         <Field label="Адреса" isWide>
-          <input placeholder="Місто, вулиця, будинок" {...register("address")} />
+          <input
+            maxLength={TEXT_LENGTH}
+            placeholder="Місто, вулиця, будинок"
+            {...register("address")}
+          />
         </Field>
 
         <Field label="Примітка" isWide>
-          <textarea rows="2" placeholder="Додаткова інформація про клієнта" {...register("note")} />
+          <textarea
+            rows="2"
+            maxLength={NOTE_LENGTH}
+            placeholder="Додаткова інформація про клієнта"
+            {...register("note")}
+          />
         </Field>
 
         <FormActions

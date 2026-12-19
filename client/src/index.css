@@ -8,6 +8,7 @@
   --danger: #b3302a;
   --danger-light: #fcefee;
   --radius: 6px;
+  scroll-behavior: smooth;
 }
 
 * {
@@ -402,6 +403,8 @@ a:hover {
 /* Таблиця */
 .table-wrap {
   overflow-x: auto;
+  animation: mask-scroll forwards;
+  animation-timeline: scroll(x self);
 }
 
 .table {
@@ -1167,6 +1170,61 @@ textarea:focus,
   .table th,
   .table td {
     white-space: wrap;
+  }
+}
+
+@keyframes mask-scroll {
+  0% {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 95%, transparent 100%);
+  }
+  5%,
+  95% {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  }
+  100% {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 100%);
+  }
+}
+
+@keyframes appear-animation {
+  from {
+    opacity: 0;
+    transform: translateY(-5%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn {
+    transition: color 0.1s, background-color 0.1s, border-color 0.1s;
+  }
+  .btn--icon > svg {
+    transition: color 0.1s;
+  }
+  .dropdown__button > svg {
+    transition: rotate 0.15s;
+  }
+  .dropdown__menu {
+    animation: appear-animation 0.15s;
+  }
+  .modal {
+    animation: appear-animation 0.15s;
+  }
+
+  .login__form .alert {
+    animation: appear-animation 0.15s;
+  }
+}
+
+@media (max-width: 768px) {
+  .navbar__links {
+    order: 1;
   }
 }
 

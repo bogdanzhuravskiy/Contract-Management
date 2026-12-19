@@ -1,3 +1,8 @@
+// Такі самі межі задано у формах (client/src/utils.js)
+const TEXT_LENGTH = 200;
+const NOTE_LENGTH = 1000;
+const MAX_AMOUNT = 1_000_000_000;
+
 class ApiError extends Error {
   constructor(status, message) {
     super(message);
@@ -7,8 +12,16 @@ class ApiError extends Error {
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 
-const required = (value, label) => {
+const optional = (value, label, maxLength = TEXT_LENGTH) => {
   const result = text(value);
+  if (result.length > maxLength) {
+    throw new ApiError(400, `Поле «${label}» може містити не більше ${maxLength} символів`);
+  }
+  return result;
+};
+
+const required = (value, label) => {
+  const result = optional(value, label);
   if (!result) throw new ApiError(400, `Заповніть поле «${label}»`);
   return result;
 };
@@ -38,10 +51,24 @@ const money = (value, label) => {
   if (!Number.isSafeInteger(kopecks) || kopecks <= 0) {
     throw new ApiError(400, `Поле \"${label}\" має бути більшим за нуль`);
   }
+  // Більші суми разом виходять за межі точних чисел JavaScript
+  if (number > MAX_AMOUNT) {
+    throw new ApiError(400, `Поле «${label}» не може перевищувати ${formatMoney(MAX_AMOUNT * 100)}`);
+  }
   return kopecks;
 };
 
 const formatMoney = (kopecks) =>
   `${(kopecks / 100).toLocaleString("uk-UA", { minimumFractionDigits: 2 })} ₴`;
 
-module.exports = { ApiError, text, required, oneOf, date, money, formatMoney };
+module.exports = {
+  NOTE_LENGTH,
+  ApiError,
+  text,
+  optional,
+  required,
+  oneOf,
+  date,
+  money,
+  formatMoney,
+};

@@ -4,7 +4,7 @@ const { sendCsv, formatDate } = require("../csv");
 const { addRecord, getChanges } = require("../history");
 const { getRange, readPage, readAll } = require("../list");
 const transaction = require("../transaction");
-const { ApiError, text, oneOf, date, money, formatMoney } = require("../validate");
+const { NOTE_LENGTH, ApiError, text, optional, oneOf, date, money, formatMoney } = require("../validate");
 
 const router = express.Router();
 
@@ -70,7 +70,8 @@ const readPayment = (body = {}, paymentId = 0) => {
     throw new ApiError(409, `Сума перевищує залишок за договором: ${formatMoney(balance)}`);
   }
 
-  return [contract.id, amount, paymentDate, method, text(body.note)];
+  const note = optional(body.note, "Примітка", NOTE_LENGTH);
+  return [contract.id, amount, paymentDate, method, note];
 };
 
 const CSV_COLUMNS = [

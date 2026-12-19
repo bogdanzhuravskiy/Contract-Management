@@ -4,6 +4,7 @@ import { request, searchOptions } from "../api";
 import { useFetch } from "../useFetch";
 import { useIsAdmin } from "../useUser";
 import {
+  NOTE_LENGTH,
   PAYMENT_METHODS,
   formatMoney,
   moneyRules,
@@ -131,7 +132,11 @@ const PaymentForm = ({ payment, contract, onClose, onSaved }) => {
         />
 
         <Field label="Примітка" isWide>
-          <input placeholder="Наприклад, аванс" {...register("note")} />
+          <input
+            maxLength={NOTE_LENGTH}
+            placeholder="Наприклад, аванс"
+            {...register("note")}
+          />
         </Field>
 
         <FormActions

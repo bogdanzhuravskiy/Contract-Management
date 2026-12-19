@@ -5,7 +5,7 @@ const { sendCsv } = require("../csv");
 const { addRecord, getChanges } = require("../history");
 const { getRange, readPage, readAll } = require("../list");
 const transaction = require("../transaction");
-const { ApiError, text, required, oneOf, date } = require("../validate");
+const { NOTE_LENGTH, ApiError, text, optional, required, oneOf, date } = require("../validate");
 
 const router = express.Router();
 
@@ -63,7 +63,7 @@ const readClient = (body = {}, clientId = 0) => {
   const name = required(body.name, type === "company" ? "Назва" : "ПІБ");
   const phone = required(body.phone, "Телефон");
   const code = text(body.code);
-  const email = text(body.email);
+  const email = optional(body.email, "Email");
 
   if (!/^\+?[\d\s()-]{10,20}$/.test(phone)) {
     throw new ApiError(400, "Некоректний номер телефону");
@@ -81,8 +81,10 @@ const readClient = (body = {}, clientId = 0) => {
   const same = code && db.prepare("SELECT name FROM clients WHERE code = ? AND id <> ?").get(code, clientId);
   if (same) throw new ApiError(409, `Клієнт із кодом ${code} вже є: ${same.name}`);
 
-  const contact = type === "company" ? text(body.contact) : "";
-  return [type, name, code, contact, phone, email, text(body.address), text(body.note)];
+  const contact = type === "company" ? optional(body.contact, "Контактна особа") : "";
+  const address = optional(body.address, "Адреса");
+  const note = optional(body.note, "Примітка", NOTE_LENGTH);
+  return [type, name, code, contact, phone, email, address, note];
 };
 
 // Третє значення позначає поля, які рахуються автоматично

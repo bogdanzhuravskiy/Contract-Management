@@ -2,7 +2,17 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { request, searchOptions } from "../api";
 import { useIsAdmin } from "../useUser";
-import { CONTRACT_STATUSES, moneyRules, parseMoney, toInput, toOptions, today } from "../utils";
+import {
+  CONTRACT_STATUSES,
+  NOTE_LENGTH,
+  NUMBER_LENGTH,
+  TEXT_LENGTH,
+  moneyRules,
+  parseMoney,
+  toInput,
+  toOptions,
+  today,
+} from "../utils";
 import DropdownField from "./DropdownField";
 import Field from "./Field";
 import FormActions from "./FormActions";
@@ -86,6 +96,7 @@ const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
         <Field label="Предмет договору *" error={errors.subject} isWide>
           <input
             placeholder="Наприклад, розробка сайту"
+            maxLength={TEXT_LENGTH}
             {...register("subject", {
               validate: (value) => value.trim() !== "" || "Поле обов'язкове для заповнення",
             })}
@@ -93,7 +104,11 @@ const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
         </Field>
 
         <Field label="Номер">
-          <input placeholder="Присвоїти автоматично" {...register("number")} />
+          <input
+            maxLength={NUMBER_LENGTH}
+            placeholder="Присвоїти автоматично"
+            {...register("number")}
+          />
         </Field>
 
         <Field label="Сума, ₴ *" error={errors.amount}>
@@ -123,7 +138,12 @@ const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
         />
 
         <Field label="Примітка" isWide>
-          <textarea rows="2" placeholder="Додаткові умови або коментар" {...register("note")} />
+          <textarea
+            rows="2"
+            maxLength={NOTE_LENGTH}
+            placeholder="Додаткові умови або коментар"
+            {...register("note")}
+          />
         </Field>
 
         <FormActions
