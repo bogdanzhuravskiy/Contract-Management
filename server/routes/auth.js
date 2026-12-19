@@ -1,6 +1,8 @@
 const express = require("express");
+const { startAttempt, endAttempt } = require("../attempts");
 const db = require("../db");
 const {
+  FAKE_HASH,
   hashPassword,
   verifyPassword,
   startSession,
@@ -11,31 +13,12 @@ const {
 } = require("../auth");
 const { addRecord, getUserTitle } = require("../history");
 const transaction = require("../transaction");
-const { readUser, readPassword } = require("../users");
+const { isLogin, isPassword, readUser, readPassword } = require("../users");
 const { ApiError, text } = require("../validate");
 
 const router = express.Router();
 
-const MAX_ATTEMPTS = 5;
-const BLOCK_TIME = 5 * 60 * 1000;
-const attempts = new Map();
-
 const hasUsers = () => db.prepare("SELECT 1 FROM users LIMIT 1").get() !== undefined;
-
-const checkAttempts = (login) => {
-  const { count, time } = attempts.get(login) || { count: 0, time: 0 };
-  if (count < MAX_ATTEMPTS) return;
-  if (Date.now() - time < BLOCK_TIME) {
-    throw new ApiError(429, "Забагато спроб входу. Спробуйте через 5 хвилин");
-  }
-  attempts.delete(login);
-};
-
-const addAttempt = (login) => {
-  if (attempts.size > 1000) attempts.clear();
-  const count = (attempts.get(login)?.count || 0) + 1;
-  attempts.set(login, { count, time: Date.now() });
-};
 
 // isFirstRun: користувачів ще немає, потрібно створити власника
 router.get("/", (req, res) => {
@@ -58,17 +41,22 @@ router.post("/setup", async (req, res) => {
   res.status(204).end();
 });
 
+// Для невідомого логіна теж рахується хеш, щоб час відповіді його не видавав
+const findByPassword = async (login, password) => {
+  const user = db.prepare("SELECT id, password_hash FROM users WHERE login = ?").get(login);
+  const isCorrect = await verifyPassword(password, user ? user.password_hash : FAKE_HASH);
+  return isCorrect ? user : undefined;
+};
+
 router.post("/login", async (req, res) => {
   const login = text(req.body?.login).toLowerCase().slice(0, 100);
-  const password = typeof req.body?.password === "string" ? req.body.password.slice(0, 100) : "";
-  checkAttempts(login);
-  addAttempt(login);
+  const password = req.body?.password;
+  startAttempt(req.ip, login);
 
-  const user = db.prepare("SELECT id, password_hash FROM users WHERE login = ?").get(login);
-  const isCorrect = user && (await verifyPassword(password, user.password_hash));
-  if (!isCorrect) throw new ApiError(400, "Неправильний логін або пароль");
+  const user = isLogin(login) && isPassword(password) && (await findByPassword(login, password));
+  if (!user) throw new ApiError(400, "Неправильний логін або пароль");
 
-  attempts.delete(login);
+  endAttempt(req.ip, login);
   startSession(res, user.id);
   res.status(204).end();
 });
@@ -82,16 +70,14 @@ router.put("/password", requireUser, async (req, res) => {
   const { id, login } = req.user;
   const { currentPassword, password } = req.body || {};
   const newPassword = readPassword(password);
-  checkAttempts(login);
-  addAttempt(login);
+  startAttempt(req.ip, login);
 
   const user = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(id);
   const isCorrect =
-    typeof currentPassword === "string" &&
-    (await verifyPassword(currentPassword.slice(0, 100), user.password_hash));
+    isPassword(currentPassword) && (await verifyPassword(currentPassword, user.password_hash));
   if (!isCorrect) throw new ApiError(400, "Неправильний поточний пароль");
 
-  attempts.delete(login);
+  endAttempt(req.ip, login);
   if (newPassword === currentPassword) {
     throw new ApiError(400, "Новий пароль не може збігатися з поточним");
   }

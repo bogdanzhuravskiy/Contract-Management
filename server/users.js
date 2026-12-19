@@ -15,10 +15,15 @@ const checkAccess = (user, role) => {
   );
 };
 
+const isLogin = (value) => /^[a-z0-9._-]{3,30}$/.test(value);
+
+const isPassword = (value) =>
+  typeof value === "string" && value.length >= 8 && value.length <= 100;
+
 const readUser = (body = {}) => {
   const name = required(body.name, "Ім'я");
   const login = text(body.login).toLowerCase();
-  if (!/^[a-z0-9._-]{3,30}$/.test(login)) {
+  if (!isLogin(login)) {
     throw new ApiError(400, "Логін має містити від 3 до 30 латинських літер або цифр");
   }
   return { name, login };
@@ -27,10 +32,10 @@ const readUser = (body = {}) => {
 const readRole = (value) => oneOf(value, ["admin", "manager"], "Роль");
 
 const readPassword = (value) => {
-  if (typeof value !== "string" || value.length < 8 || value.length > 100) {
+  if (!isPassword(value)) {
     throw new ApiError(400, "Пароль має містити від 8 до 100 символів");
   }
   return value;
 };
 
-module.exports = { USER_ROLES, checkAccess, readUser, readRole, readPassword };
+module.exports = { USER_ROLES, checkAccess, isLogin, isPassword, readUser, readRole, readPassword };

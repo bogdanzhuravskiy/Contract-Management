@@ -20,6 +20,8 @@ const verifyPassword = async (password, passwordHash) => {
   return crypto.timingSafeEqual(actual, Buffer.from(key, "hex"));
 };
 
+const FAKE_HASH = `${crypto.randomBytes(16).toString("hex")}:${crypto.randomBytes(64).toString("hex")}`;
+
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
 const readToken = (req) => {
@@ -76,6 +78,7 @@ const requireAdmin = (req, res, next) => {
 };
 
 module.exports = {
+  FAKE_HASH,
   hashPassword,
   verifyPassword,
   startSession,

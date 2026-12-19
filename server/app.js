@@ -5,6 +5,8 @@ const { requireUser, requireAdmin } = require("./auth");
 const app = express();
 const clientBuild = path.join(__dirname, "..", "client", "dist");
 
+// Справжню адресу клієнта передає лише проксі на цьому ж комп'ютері
+app.set("trust proxy", "loopback");
 app.use(express.json());
 
 app.use("/api/auth", require("./routes/auth"));
