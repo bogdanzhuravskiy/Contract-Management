@@ -8,9 +8,10 @@ const FormActions = ({ isSubmitting, onCancel, onDelete }) => {
     onDelete();
   };
 
+  // Різні key не дають React перетворити натиснуту кнопку на «Зберегти» і надіслати форму
   if (isConfirming) {
     return (
-      <div className="form__actions">
+      <div key="confirm" className="form__actions">
         <span className="form__question">Видалити запис остаточно?</span>
         <button type="button" className="btn" onClick={() => setIsConfirming(false)}>
           Ні
@@ -23,7 +24,7 @@ const FormActions = ({ isSubmitting, onCancel, onDelete }) => {
   }
 
   return (
-    <div className="form__actions">
+    <div key="actions" className="form__actions">
       {onDelete && (
         <button
           type="button"

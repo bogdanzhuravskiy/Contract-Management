@@ -1,14 +1,22 @@
 const express = require("express");
 const path = require("path");
+const { requireUser, requireAdmin } = require("./auth");
 
 const app = express();
 const clientBuild = path.join(__dirname, "..", "client", "dist");
 
 app.use(express.json());
 
+app.use("/api/auth", require("./routes/auth"));
+app.use("/api", requireUser);
+app.delete("/api/{*path}", requireAdmin);
+
+app.use("/api/dashboard", require("./routes/dashboard"));
 app.use("/api/clients", require("./routes/clients"));
 app.use("/api/contracts", require("./routes/contracts"));
 app.use("/api/payments", require("./routes/payments"));
+app.use("/api/users", requireAdmin, require("./routes/users"));
+app.use("/api/history", requireAdmin, require("./routes/history"));
 app.use("/api", (req, res) => {
   res.status(404).json({ message: "Адресу не знайдено" });
 });

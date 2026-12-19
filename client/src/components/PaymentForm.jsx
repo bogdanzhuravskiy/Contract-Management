@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { request, searchOptions } from "../api";
 import { useFetch } from "../useFetch";
+import { useIsAdmin } from "../useUser";
 import {
   PAYMENT_METHODS,
   formatMoney,
   moneyRules,
   parseMoney,
+  toInput,
   toOptions,
   today,
 } from "../utils";
@@ -14,8 +16,6 @@ import DropdownField from "./DropdownField";
 import Field from "./Field";
 import FormActions from "./FormActions";
 import Modal from "./Modal";
-
-const toInput = (amount) => String(amount).replace(".", ",");
 
 const toContractOption = ({ id, number, clientName }) => ({
   value: id,
@@ -27,6 +27,7 @@ const toContractOption = ({ id, number, clientName }) => ({
 const loadContracts = searchOptions("/contracts", { payable: 1 }, toContractOption);
 
 const PaymentForm = ({ payment, contract, onClose, onSaved }) => {
+  const isAdmin = useIsAdmin();
   const [serverError, setServerError] = useState("");
   const {
     control,
@@ -34,7 +35,7 @@ const PaymentForm = ({ payment, contract, onClose, onSaved }) => {
     handleSubmit,
     setValue,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm({
     defaultValues: payment
       ? { ...payment, amount: toInput(payment.amount) }
@@ -76,8 +77,11 @@ const PaymentForm = ({ payment, contract, onClose, onSaved }) => {
     }
   };
 
+  // Реєструється першим, щоб фокус при помилці ставав на перше поле
+  register("contractId");
+
   return (
-    <Modal title={payment ? "Редагування платежу" : "Новий платіж"} onClose={onClose}>
+    <Modal title={payment ? "Редагування платежу" : "Новий платіж"} isDirty={isDirty} onClose={onClose}>
       <form className="form" name="paymentForm" onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && (
           <p className="alert" role="alert">
@@ -102,15 +106,17 @@ const PaymentForm = ({ payment, contract, onClose, onSaved }) => {
             <button
               type="button"
               className="btn btn--text"
-              onClick={() => setValue("amount", toInput(balance), { shouldValidate: true })}
+              onClick={() =>
+                setValue("amount", toInput(balance), { shouldValidate: true, shouldDirty: true })
+              }
             >
               Внести всю суму
             </button>
           </p>
         )}
 
-        <Field label="Сума, грн *" error={errors.amount}>
-          <input inputMode="decimal" {...register("amount", moneyRules)} />
+        <Field label="Сума, ₴ *" error={errors.amount}>
+          <input inputMode="decimal" placeholder="0,00" {...register("amount", moneyRules)} />
         </Field>
 
         <Field label="Дата *" error={errors.date}>
@@ -125,13 +131,13 @@ const PaymentForm = ({ payment, contract, onClose, onSaved }) => {
         />
 
         <Field label="Примітка" isWide>
-          <input {...register("note")} />
+          <input placeholder="Наприклад, аванс" {...register("note")} />
         </Field>
 
         <FormActions
           isSubmitting={isSubmitting}
           onCancel={onClose}
-          onDelete={payment && handleDelete}
+          onDelete={isAdmin && payment && handleDelete}
         />
       </form>
     </Modal>

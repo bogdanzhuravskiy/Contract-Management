@@ -1,9 +1,14 @@
 const express = require("express");
 const db = require("../db");
-const { readPage } = require("../list");
+const { sendCsv, formatDate } = require("../csv");
+const { addRecord, getChanges } = require("../history");
+const { getRange, readPage, readAll } = require("../list");
+const transaction = require("../transaction");
 const { ApiError, text, oneOf, date, money, formatMoney } = require("../validate");
 
 const router = express.Router();
+
+const METHODS = { bank: "Банківський переказ", card: "Картка", cash: "Готівка" };
 
 // LEFT JOIN: SQLite пропускає таблиці, які не потрібні для запиту
 const TABLES = `
@@ -54,7 +59,7 @@ const readPayment = (body = {}, paymentId = 0) => {
 
   const amount = money(body.amount, "Сума");
   const paymentDate = date(body.date, "Дата");
-  const method = oneOf(body.method, ["bank", "card", "cash"], "Спосіб оплати");
+  const method = oneOf(body.method, Object.keys(METHODS), "Спосіб оплати");
 
   // Під час редагування сам платіж не враховується у сплаченій сумі
   const { paid } = db
@@ -68,19 +73,32 @@ const readPayment = (body = {}, paymentId = 0) => {
   return [contract.id, amount, paymentDate, method, text(body.note)];
 };
 
-router.get("/", (req, res) => {
-  const search = text(req.query.search).toLowerCase();
-  const { contractId } = req.query;
-  const from = text(req.query.from);
-  const to = text(req.query.to);
+const CSV_COLUMNS = [
+  ["Дата", (payment) => formatDate(payment.date)],
+  ["Договір", (payment) => payment.contractNumber],
+  ["Клієнт", (payment) => payment.clientName],
+  ["Спосіб оплати", (payment) => METHODS[payment.method]],
+  ["Сума", (payment) => payment.amount],
+  ["Примітка", (payment) => payment.note],
+];
 
-  const conditions = [];
+const getTitle = ({ contractNumber, amount }) =>
+  `${contractNumber}, ${formatMoney(Math.round(amount * 100))}`;
+
+const getListOptions = (query) => {
+  const search = text(query.search).toLowerCase();
+  const { contractId, method } = query;
+  const from = text(query.from);
+  const to = text(query.to);
+
+  const conditions = getRange(query.amount, "p.amount", 100);
   if (contractId) conditions.push(["p.contract_id = ?", Number(contractId)]);
+  if (Object.hasOwn(METHODS, method || "")) conditions.push(["p.method = ?", method]);
   if (from) conditions.push(["p.date >= ?", from]);
   if (to) conditions.push(["p.date <= ?", to]);
   if (search) conditions.push(["has_text(k.number || ' ' || c.name || ' ' || p.note, ?)", search]);
 
-  const { rows, total, page, pages, pageSize, sums } = readPage({
+  return {
     from: TABLES,
     id: "p.id",
     select: SELECT_PAYMENTS,
@@ -88,30 +106,75 @@ router.get("/", (req, res) => {
     sorts: SORTS,
     defaultOrder: "p.date DESC, p.id DESC",
     totals: "COALESCE(SUM(p.amount), 0) AS amount",
-    query: req.query,
-  });
-  res.json({ items: rows.map(toPayment), total, page, pages, pageSize, amount: sums.amount / 100 });
+    query,
+  };
+};
+
+router.get("/", (req, res) => {
+  const { rows, sums, ...page } = readPage(getListOptions(req.query));
+  res.json({ items: rows.map(toPayment), ...page, amount: sums.amount / 100 });
+});
+
+router.get("/export", (req, res) => {
+  sendCsv(res, "payments", CSV_COLUMNS, readAll(getListOptions(req.query)).map(toPayment));
+});
+
+// Найбільше значення для фільтра-проміжку
+router.get("/limits", (req, res) => {
+  const { amount } = db.prepare("SELECT MAX(amount) AS amount FROM payments").get();
+  res.json({ amount: amount / 100 });
 });
 
 router.post("/", (req, res) => {
   const values = readPayment(req.body);
-  const result = db
-    .prepare("INSERT INTO payments (contract_id, amount, date, method, note) VALUES (?, ?, ?, ?, ?)")
-    .run(...values);
-  res.status(201).json(findPayment(result.lastInsertRowid));
+  const payment = transaction(() => {
+    const { lastInsertRowid } = db
+      .prepare("INSERT INTO payments (contract_id, amount, date, method, note) VALUES (?, ?, ?, ?, ?)")
+      .run(...values);
+    const created = findPayment(lastInsertRowid);
+    addRecord(req.user, {
+      action: "create",
+      entity: "payment",
+      title: getTitle(created),
+      pageId: created.contractId,
+    });
+    return created;
+  });
+  res.status(201).json(payment);
 });
 
 router.put("/:id", (req, res) => {
-  const { id } = findPayment(req.params.id);
-  db.prepare(
-    "UPDATE payments SET contract_id = ?, amount = ?, date = ?, method = ?, note = ? WHERE id = ?"
-  ).run(...readPayment(req.body, id), id);
-  res.json(findPayment(id));
+  const payment = findPayment(req.params.id);
+  const values = readPayment(req.body, payment.id);
+  const updated = transaction(() => {
+    db.prepare(
+      "UPDATE payments SET contract_id = ?, amount = ?, date = ?, method = ?, note = ? WHERE id = ?"
+    ).run(...values, payment.id);
+    const result = findPayment(payment.id);
+    addRecord(req.user, {
+      action: "update",
+      entity: "payment",
+      title: getTitle(result),
+      pageId: result.contractId,
+      changes: getChanges(CSV_COLUMNS, payment, result),
+    });
+    return result;
+  });
+  res.json(updated);
 });
 
 router.delete("/:id", (req, res) => {
-  const { id } = findPayment(req.params.id);
-  db.prepare("DELETE FROM payments WHERE id = ?").run(id);
+  const payment = findPayment(req.params.id);
+  transaction(() => {
+    db.prepare("DELETE FROM payments WHERE id = ?").run(payment.id);
+    addRecord(req.user, {
+      action: "delete",
+      entity: "payment",
+      title: getTitle(payment),
+      pageId: payment.contractId,
+      changes: getChanges(CSV_COLUMNS, payment, null),
+    });
+  });
   res.status(204).end();
 });
 

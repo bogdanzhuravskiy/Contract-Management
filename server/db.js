@@ -40,9 +40,45 @@ db.exec(`
     note        TEXT NOT NULL DEFAULT ''
   );
 
+  CREATE TABLE IF NOT EXISTS installments (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    date        TEXT NOT NULL,
+    amount      INTEGER NOT NULL CHECK (amount > 0)
+  );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT NOT NULL,
+    login         TEXT NOT NULL UNIQUE,
+    role          TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'manager')),
+    password_hash TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL,
+    is_replaced INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS history (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    user_name  TEXT NOT NULL,
+    action     TEXT NOT NULL CHECK (action IN ('create', 'update', 'delete')),
+    entity     TEXT NOT NULL CHECK (entity IN ('client', 'contract', 'payment', 'user')),
+    title      TEXT NOT NULL,
+    changes    TEXT NOT NULL,
+    page_id    INTEGER
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_users_owner ON users(role) WHERE role = 'owner';
+  CREATE INDEX IF NOT EXISTS idx_clients_code ON clients(code);
   CREATE INDEX IF NOT EXISTS idx_contracts_client ON contracts(client_id);
   CREATE INDEX IF NOT EXISTS idx_payments_contract_amount ON payments(contract_id, amount);
   CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(date);
+  CREATE INDEX IF NOT EXISTS idx_installments_contract ON installments(contract_id, date, amount);
 `);
 
 module.exports = db;

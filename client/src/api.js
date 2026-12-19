@@ -1,4 +1,3 @@
-// Надсилає запит до сервера і повертає дані або помилку з текстом від сервера
 export const request = async (method, path, body) => {
   let response;
   try {
@@ -11,6 +10,10 @@ export const request = async (method, path, body) => {
     throw new Error("Сервер недоступний");
   }
 
+  if (response.status === 401) {
+    window.location.replace("/login");
+    return new Promise(() => {});
+  }
   if (response.status === 204) return null;
 
   const data = await response.json().catch(() => null);

@@ -42,6 +42,6 @@ const money = (value, label) => {
 };
 
 const formatMoney = (kopecks) =>
-  `${(kopecks / 100).toLocaleString("uk-UA", { minimumFractionDigits: 2 })} грн`;
+  `${(kopecks / 100).toLocaleString("uk-UA", { minimumFractionDigits: 2 })} ₴`;
 
 module.exports = { ApiError, text, required, oneOf, date, money, formatMoney };

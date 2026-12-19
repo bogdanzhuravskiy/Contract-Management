@@ -1,33 +1,33 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLoaderData, useNavigate } from "react-router-dom";
 import BackLink from "../components/BackLink";
 import ContractForm from "../components/ContractForm";
-import Message from "../components/Message";
 import PaymentForm from "../components/PaymentForm";
 import PaymentsTable from "../components/PaymentsTable";
+import ScheduleForm from "../components/ScheduleForm";
+import ScheduleTable from "../components/ScheduleTable";
 import Status from "../components/Status";
-import { useFetch } from "../useFetch";
 import { useList } from "../useList";
+import { useTitle } from "../useTitle";
 import { formatDate, formatMoney, isPayable } from "../utils";
 
 const ContractDetails = () => {
-  const { id } = useParams();
-  const { data: contract, error, reload } = useFetch(`/contracts/${id}`);
-  const payments = useList("/payments", { contractId: id });
+  const { contract, payments } = useLoaderData();
+  useTitle(`Договір ${contract.number}`);
+  const list = useList(payments);
   const [isContractFormOpen, setIsContractFormOpen] = useState(false);
+  const [isScheduleFormOpen, setIsScheduleFormOpen] = useState(false);
   const [paymentForm, setPaymentForm] = useState(null);
   const navigate = useNavigate();
 
-  if (!contract || !payments.data) return <Message error={error || payments.error} />;
-
-  const { amount, paid, balance, status } = contract;
+  const { amount, paid, balance, overdue, schedule, status } = contract;
   const canPay = isPayable(status) && balance > 0;
 
   const handleSaved = () => {
     setIsContractFormOpen(false);
+    setIsScheduleFormOpen(false);
     setPaymentForm(null);
-    reload();
-    payments.reload();
+    list.reload();
   };
 
   return (
@@ -57,6 +57,12 @@ const ContractDetails = () => {
             <dt>Залишок</dt>
             <dd className="balance__rest">{formatMoney(balance)}</dd>
           </div>
+          {overdue > 0 && (
+            <div>
+              <dt>Прострочено</dt>
+              <dd className="danger">{formatMoney(overdue)}</dd>
+            </div>
+          )}
         </dl>
         <progress value={paid} max={amount} aria-label="Частка сплаченої суми" />
       </section>
@@ -89,6 +95,20 @@ const ContractDetails = () => {
       </dl>
 
       <div className="section__head">
+        <h2>Графік платежів</h2>
+        <button type="button" className="btn" onClick={() => setIsScheduleFormOpen(true)}>
+          {schedule.length > 0 ? "Змінити графік" : "Скласти графік"}
+        </button>
+      </div>
+      {schedule.length > 0 ? (
+        <ScheduleTable schedule={schedule} />
+      ) : (
+        <p className="muted">
+          Графік не складено. Уся сума очікується до {formatDate(contract.endDate)}.
+        </p>
+      )}
+
+      <div className="section__head">
         <h2>Платежі</h2>
         {canPay && (
           <button type="button" className="btn btn--primary" onClick={() => setPaymentForm({})}>
@@ -97,7 +117,7 @@ const ContractDetails = () => {
         )}
       </div>
       <PaymentsTable
-        list={payments}
+        list={list}
         emptyText="Платежів ще немає."
         hideContract
         onEdit={(payment) => setPaymentForm({ payment })}
@@ -109,6 +129,13 @@ const ContractDetails = () => {
           onClose={() => setIsContractFormOpen(false)}
           onSaved={handleSaved}
           onDeleted={() => navigate("/contracts")}
+        />
+      )}
+      {isScheduleFormOpen && (
+        <ScheduleForm
+          contract={contract}
+          onClose={() => setIsScheduleFormOpen(false)}
+          onSaved={handleSaved}
         />
       )}
       {paymentForm && (

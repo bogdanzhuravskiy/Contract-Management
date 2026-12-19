@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { request, searchOptions } from "../api";
-import { CONTRACT_STATUSES, moneyRules, parseMoney, toOptions, today } from "../utils";
+import { useIsAdmin } from "../useUser";
+import { CONTRACT_STATUSES, moneyRules, parseMoney, toInput, toOptions, today } from "../utils";
 import DropdownField from "./DropdownField";
 import Field from "./Field";
 import FormActions from "./FormActions";
@@ -11,16 +12,17 @@ const toClientOption = ({ id, name, code }) => ({ value: id, label: name, hint: 
 const loadClients = searchOptions("/clients", {}, toClientOption);
 
 const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
+  const isAdmin = useIsAdmin();
   const [serverError, setServerError] = useState("");
   const {
     control,
     register,
     handleSubmit,
     getValues,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm({
     defaultValues: contract
-      ? { ...contract, amount: String(contract.amount).replace(".", ",") }
+      ? { ...contract, amount: toInput(contract.amount) }
       : {
           clientId: client?.id || "",
           number: "",
@@ -58,8 +60,11 @@ const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
     }
   };
 
+  // Реєструється першим, щоб фокус при помилці ставав на перше поле
+  register("clientId");
+
   return (
-    <Modal title={contract ? "Редагування договору" : "Новий договір"} onClose={onClose}>
+    <Modal title={contract ? "Редагування договору" : "Новий договір"} isDirty={isDirty} onClose={onClose}>
       <form className="form" name="contractForm" onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && (
           <p className="alert" role="alert">
@@ -80,6 +85,7 @@ const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
 
         <Field label="Предмет договору *" error={errors.subject} isWide>
           <input
+            placeholder="Наприклад, розробка сайту"
             {...register("subject", {
               validate: (value) => value.trim() !== "" || "Поле обов'язкове для заповнення",
             })}
@@ -90,8 +96,8 @@ const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
           <input placeholder="Присвоїти автоматично" {...register("number")} />
         </Field>
 
-        <Field label="Сума, грн *" error={errors.amount}>
-          <input inputMode="decimal" {...register("amount", moneyRules)} />
+        <Field label="Сума, ₴ *" error={errors.amount}>
+          <input inputMode="decimal" placeholder="0,00" {...register("amount", moneyRules)} />
         </Field>
 
         <Field label="Дата початку *" error={errors.startDate}>
@@ -117,13 +123,13 @@ const ContractForm = ({ contract, client, onClose, onSaved, onDeleted }) => {
         />
 
         <Field label="Примітка" isWide>
-          <textarea rows="2" {...register("note")} />
+          <textarea rows="2" placeholder="Додаткові умови або коментар" {...register("note")} />
         </Field>
 
         <FormActions
           isSubmitting={isSubmitting}
           onCancel={onClose}
-          onDelete={contract && handleDelete}
+          onDelete={isAdmin && contract && handleDelete}
         />
       </form>
     </Modal>

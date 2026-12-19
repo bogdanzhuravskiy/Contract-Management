@@ -50,3 +50,55 @@ export const moneyRules = {
 // Варіанти -> список
 export const toOptions = (labels) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
+
+export const USER_ROLES = {
+  owner: "Власник",
+  admin: "Адміністратор",
+  manager: "Менеджер",
+};
+
+// Якими ролями може керувати користувач
+export const MANAGED_ROLES = { owner: ["admin", "manager"], admin: ["manager"], manager: [] };
+
+export const SCHEDULE_PERIODS = {
+  week: "Щотижня",
+  month: "Щомісяця",
+  quarter: "Щокварталу",
+};
+
+export const toInput = (amount) => String(amount).replace(".", ",");
+
+export const toKopecks = (amount) => Math.round(amount * 100);
+
+const compactFormat = new Intl.NumberFormat("uk-UA", { notation: "compact" });
+
+export const formatCompact = (value) => compactFormat.format(value);
+
+export const formatMonth = (value, length) => {
+  const [year, month] = value.split("-");
+  const name = new Date(year, month - 1).toLocaleDateString("uk-UA", { month: length });
+  return length === "short" ? name.replace(".", "") : `${name} ${year}`;
+};
+
+// Якщо у місяці немає такого дня, береться останній
+export const addPeriod = (value, period, count) => {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (period === "week") {
+    date.setUTCDate(day + count * 7);
+  } else {
+    const months = month - 1 + count * (period === "quarter" ? 3 : 1);
+    const lastDay = new Date(Date.UTC(year, months + 1, 0)).getUTCDate();
+    date.setTime(Date.UTC(year, months, Math.min(day, lastDay)));
+  }
+  return date.toISOString().slice(0, 10);
+};
+
+export const requiredRules = {
+  validate: (value) => value.trim() !== "" || "Поле обов'язкове для заповнення",
+};
+
+export const passwordRules = {
+  required: "Поле обов'язкове для заповнення",
+  minLength: { value: 8, message: "Мінімальна кількість символів - 8" },
+};

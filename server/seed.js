@@ -42,6 +42,19 @@ const payments = [
   [4, 500000, "2026-12-04", "card", ""],
 ];
 
+const installments = [
+  [2, "2026-04-05", 900000],
+  [2, "2026-07-05", 900000],
+  [2, "2026-10-05", 900000],
+  [2, "2027-01-05", 900000],
+  [4, "2026-08-05", 1375000],
+  [4, "2026-12-25", 1375000],
+  [7, "2026-10-10", 2000000],
+  [7, "2026-11-20", 1420050],
+  [7, "2026-12-10", 1500000],
+  [7, "2027-02-20", 1500000],
+];
+
 const addClient = db.prepare(
   "INSERT INTO clients (type, name, code, contact, phone, email, address, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 );
@@ -51,6 +64,9 @@ const addContract = db.prepare(
 const addPayment = db.prepare(
   "INSERT INTO payments (contract_id, amount, date, method, note) VALUES (?, ?, ?, ?, ?)"
 );
+const addInstallment = db.prepare(
+  "INSERT INTO installments (contract_id, date, amount) VALUES (?, ?, ?)"
+);
 
 // Ідентифікатори беремо з бази: після видалення записів вони не починаються з 1
 db.exec("BEGIN");
@@ -59,6 +75,7 @@ const contractIds = contracts.map(
   ([number, client, ...rest]) => addContract.run(number, clientIds[client - 1], ...rest).lastInsertRowid
 );
 payments.forEach(([contract, ...rest]) => addPayment.run(contractIds[contract - 1], ...rest));
+installments.forEach(([contract, ...rest]) => addInstallment.run(contractIds[contract - 1], ...rest));
 db.exec("COMMIT");
 
 console.log(`Додано: клієнтів ${clients.length}, договорів ${contracts.length}, платежів ${payments.length}.`);

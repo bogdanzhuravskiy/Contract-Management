@@ -21,9 +21,15 @@ const columns = [
     key: "balance",
     title: "Залишок",
     isNumber: true,
-    render: ({ status, balance }) => {
+    render: ({ status, balance, overdue }) => {
       if (!isPayable(status)) return <span className="muted">–</span>;
-      return balance === 0 ? <span className="muted">Сплачено</span> : formatMoney(balance);
+      if (balance === 0) return <span className="muted">Сплачено</span>;
+      return (
+        <>
+          {formatMoney(balance)}
+          {overdue > 0 && <div className="table__note">прострочено {formatMoney(overdue)}</div>}
+        </>
+      );
     },
   },
   {

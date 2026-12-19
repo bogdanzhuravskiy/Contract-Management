@@ -13,6 +13,7 @@ const Dropdown = ({
   initialOption,
   onChange,
   placeholder,
+  isDisabled,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -129,6 +130,7 @@ const Dropdown = ({
         aria-label={`${label}: ${selected ? selected.label : placeholder}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        disabled={isDisabled}
         onClick={() => (isOpen ? close() : open())}
         onKeyDown={handleButtonKeyDown}
       >

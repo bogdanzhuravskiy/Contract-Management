@@ -2,11 +2,9 @@ import { useRef } from "react";
 import Icon from "./Icon";
 import Pagination from "./Pagination";
 
-const FILTERS = ["search", "status", "from", "to"];
-
-// columns: key, title, render (вигляд комірки), isNumber; list - результат useList
+// columns: key, title, render (вигляд комірки), isNumber, isUnsortable; list - результат useList
 const Table = ({ columns, list, emptyText }) => {
-  const { data, error, params, change } = list;
+  const { data, params, change, isFiltered } = list;
   const wrapperRef = useRef(null);
 
   const sort = params.get("sort");
@@ -21,16 +19,7 @@ const Table = ({ columns, list, emptyText }) => {
     wrapperRef.current.scrollIntoView();
   };
 
-  if (error) {
-    return (
-      <p className="alert" role="alert">
-        {error}
-      </p>
-    );
-  }
-
   if (data.total === 0) {
-    const isFiltered = FILTERS.some((name) => params.get(name));
     return <p className="empty">{isFiltered ? "Нічого не знайдено." : emptyText}</p>;
   }
 
@@ -40,7 +29,7 @@ const Table = ({ columns, list, emptyText }) => {
         <table className="table">
           <thead>
             <tr>
-              {columns.map(({ key, title, isNumber }) => {
+              {columns.map(({ key, title, isNumber, isUnsortable }) => {
                 const isSorted = sort === key;
                 const direction = isReverse ? "descending" : "ascending";
                 return (
@@ -49,7 +38,8 @@ const Table = ({ columns, list, emptyText }) => {
                     className={isNumber ? "number" : undefined}
                     aria-sort={isSorted ? direction : undefined}
                   >
-                    {title && (
+                    {isUnsortable && title}
+                    {title && !isUnsortable && (
                       <button type="button" onClick={() => handleSort(key)}>
                         {title}
                         <span className="table__arrow">

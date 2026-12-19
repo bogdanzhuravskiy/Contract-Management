@@ -1,4 +1,5 @@
 const db = require("./db");
+const { text } = require("./validate");
 
 const PAGE_SIZE = 20;
 
@@ -18,12 +19,34 @@ db.function("sort_key", { deterministic: true }, (value) =>
     .replace(/\d+/g, (digits) => digits.padStart(10, "0"))
 );
 
+const getWhere = (conditions) => ({
+  where: conditions.length ? `WHERE ${conditions.map(([sql]) => sql).join(" AND ")}` : "",
+  values: conditions.flatMap(([, ...values]) => values),
+});
+
+// Умови для проміжку "100-500", "100-" або "-500"; scale переводить гривні у копійки
+const getRange = (value, expression, scale = 1) => {
+  const [, from, to] = /^([\d.]*)-([\d.]*)$/.exec(text(value)) || [];
+  return [
+    [from, ">="],
+    [to, "<="],
+  ]
+    .filter(([limit]) => limit && Number.isFinite(Number(limit)))
+    .map(([limit, operator]) => [`${expression} ${operator} ?`, Math.round(limit * scale)]);
+};
+
+const getOrder = ({ id, sorts, defaultOrder, query }) => {
+  const direction = query.order === "desc" ? "DESC" : "ASC";
+  return Object.hasOwn(sorts, query.sort || "")
+    ? `${sorts[query.sort]} ${direction}, ${id} DESC`
+    : defaultOrder;
+};
+
 // Повертає одну сторінку записів
-const readPage = ({ from, id, select, conditions, sorts, defaultOrder, totals = "", query }) => {
-  const where = conditions.length
-    ? `WHERE ${conditions.map(([sql]) => sql).join(" AND ")}`
-    : "";
-  const values = conditions.map(([, value]) => value);
+const readPage = (options) => {
+  const { from, id, select, conditions, totals = "", query } = options;
+  const { where, values } = getWhere(conditions);
+  const order = getOrder(options);
 
   const { total, ...sums } = db
     .prepare(`SELECT COUNT(*) AS total ${totals && `, ${totals}`} FROM ${from} ${where}`)
@@ -31,11 +54,6 @@ const readPage = ({ from, id, select, conditions, sorts, defaultOrder, totals = 
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Math.trunc(Number(query.page)) || 1));
-
-  const direction = query.order === "desc" ? "DESC" : "ASC";
-  const order = Object.hasOwn(sorts, query.sort || "")
-    ? `${sorts[query.sort]} ${direction}, ${id} DESC`
-    : defaultOrder;
 
   // Усі поля рахуються лише для записів сторінки
   const rows = db
@@ -49,4 +67,10 @@ const readPage = ({ from, id, select, conditions, sorts, defaultOrder, totals = 
   return { rows, total, page, pages, pageSize: PAGE_SIZE, sums };
 };
 
-module.exports = { readPage };
+// Повертає всі знайдені записи для експорту
+const readAll = (options) => {
+  const { where, values } = getWhere(options.conditions);
+  return db.prepare(`${options.select} ${where} ORDER BY ${getOrder(options)}`).all(...values);
+};
+
+module.exports = { getRange, readPage, readAll };

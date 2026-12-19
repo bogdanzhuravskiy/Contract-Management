@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { request } from "../api";
+import { useIsAdmin } from "../useUser";
 import { CLIENT_TYPES, toOptions } from "../utils";
 import DropdownField from "./DropdownField";
 import Field from "./Field";
@@ -19,13 +20,14 @@ const emptyClient = {
 };
 
 const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
+  const isAdmin = useIsAdmin();
   const [serverError, setServerError] = useState("");
   const {
     control,
     register,
     handleSubmit,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm({ defaultValues: client || emptyClient });
 
   const isCompany = watch("type") === "company";
@@ -51,7 +53,7 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
   };
 
   return (
-    <Modal title={client ? "Редагування клієнта" : "Новий клієнт"} onClose={onClose}>
+    <Modal title={client ? "Редагування клієнта" : "Новий клієнт"} isDirty={isDirty} onClose={onClose}>
       <form className="form" name="clientForm" onSubmit={handleSubmit(onSubmit)} noValidate>
         {serverError && (
           <p className="alert" role="alert">
@@ -69,6 +71,7 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
         <Field label={isCompany ? "Код ЄДРПОУ" : "РНОКПП"} error={errors.code}>
           <input
             inputMode="numeric"
+            placeholder={isCompany ? "8 цифр" : "10 цифр"}
             {...register("code", {
               validate: (value, { type }) => {
                 const length = type === "company" ? 8 : 10;
@@ -81,6 +84,7 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
 
         <Field label={isCompany ? "Назва *" : "ПІБ *"} error={errors.name} isWide>
           <input
+            placeholder={isCompany ? "ТОВ «Назва»" : "Прізвище, ім'я, по батькові"}
             {...register("name", {
               validate: (value) => value.trim() !== "" || "Поле обов'язкове для заповнення",
             })}
@@ -90,7 +94,7 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
         <Field label="Телефон *" error={errors.phone}>
           <input
             type="tel"
-            placeholder="+380"
+            placeholder="+380 XX XXX XX XX"
             {...register("phone", {
               required: "Поле обов'язкове для заповнення",
               validate: (value) =>
@@ -102,6 +106,7 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
         <Field label="Email" error={errors.email}>
           <input
             type="email"
+            placeholder="name@example.com"
             {...register("email", {
               pattern: {
                 value: /^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/,
@@ -113,22 +118,22 @@ const ClientForm = ({ client, onClose, onSaved, onDeleted }) => {
 
         {isCompany && (
           <Field label="Контактна особа" isWide>
-            <input {...register("contact")} />
+            <input placeholder="Прізвище та ім'я" {...register("contact")} />
           </Field>
         )}
 
         <Field label="Адреса" isWide>
-          <input {...register("address")} />
+          <input placeholder="Місто, вулиця, будинок" {...register("address")} />
         </Field>
 
         <Field label="Примітка" isWide>
-          <textarea rows="2" {...register("note")} />
+          <textarea rows="2" placeholder="Додаткова інформація про клієнта" {...register("note")} />
         </Field>
 
         <FormActions
           isSubmitting={isSubmitting}
           onCancel={onClose}
-          onDelete={client && handleDelete}
+          onDelete={isAdmin && client && handleDelete}
         />
       </form>
     </Modal>

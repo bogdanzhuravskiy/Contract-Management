@@ -1,22 +1,27 @@
-import { useSearchParams } from "react-router-dom";
-import { useFetch } from "./useFetch";
+import { useNavigation, useRevalidator, useSearchParams } from "react-router-dom";
+
+const NOT_FILTERS = ["page", "sort", "order"];
 
 // Посторінковий список, параметри якого зберігаються в адресі
-export const useList = (path, fixedParams = {}) => {
+export const useList = (data) => {
   const [params, setParams] = useSearchParams();
-  const query = new URLSearchParams({ ...Object.fromEntries(params), ...fixedParams });
-  const { data, error, reload } = useFetch(`${path}?${query}`);
+  const { revalidate } = useRevalidator();
+  const { location: nextLocation } = useNavigation();
 
   // Будь-яка зміна, крім самої сторінки, повертає на першу сторінку
   const change = (changes) => {
-    const next = new URLSearchParams(params);
+    // Якщо попередня зміна ще завантажується, вона не губиться
+    const next = new URLSearchParams(nextLocation ? nextLocation.search : params);
     next.delete("page");
     Object.entries(changes).forEach(([name, value]) => {
       if (value) next.set(name, value);
       else next.delete(name);
     });
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
-  return { data, error, reload, params, change };
+  const filters = [...params.keys()].filter((name) => !NOT_FILTERS.includes(name));
+  const reset = () => change(Object.fromEntries(filters.map((name) => [name, ""])));
+
+  return { data, params, change, reset, isFiltered: filters.length > 0, reload: revalidate };
 };

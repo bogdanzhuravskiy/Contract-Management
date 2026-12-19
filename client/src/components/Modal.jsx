@@ -1,8 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-const Modal = ({ title, onClose, children }) => {
+// isDirty: у формі є незбережені зміни, перед закриттям потрібне підтвердження
+const Modal = ({ title, isDirty, onClose, children }) => {
   const dialogRef = useRef(null);
   const isBackdropPressed = useRef(false);
+  const [isAsking, setIsAsking] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -19,9 +21,25 @@ const Modal = ({ title, onClose, children }) => {
     };
   }, []);
 
+  const handleClose = () => {
+    if (isDirty) setIsAsking(!isAsking);
+    else onClose();
+  };
+
+  // Повторний Escape браузер обробляє сам і закриває вікно, тому подію перехоплено
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      handleClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
+
   const handleCancel = (e) => {
     e.preventDefault();
-    onClose();
+    handleClose();
   };
 
   // Вікно не закривається, якщо натискання почалося всередині форми
@@ -30,7 +48,7 @@ const Modal = ({ title, onClose, children }) => {
   };
 
   const handleClick = (e) => {
-    if (isBackdropPressed.current && e.target === dialogRef.current) onClose();
+    if (isBackdropPressed.current && e.target === dialogRef.current) handleClose();
   };
 
   return (
@@ -46,6 +64,17 @@ const Modal = ({ title, onClose, children }) => {
         <h2>{title}</h2>
         {children}
       </div>
+      {isAsking && (
+        <div className="modal__confirm" role="alert">
+          <span>Закрити без збереження?</span>
+          <button type="button" className="btn" autoFocus onClick={() => setIsAsking(false)}>
+            Продовжити
+          </button>
+          <button type="button" className="btn btn--danger" onClick={onClose}>
+            Закрити
+          </button>
+        </div>
+      )}
     </dialog>
   );
 };
